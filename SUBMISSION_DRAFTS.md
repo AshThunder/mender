@@ -33,7 +33,7 @@ Mender splits the brain and the hands across 2 Fly.io Sprites 2 VMs:
 
 Break the live portal (+ inject a prompt), watch a poisoned $0.00 patch get rejected and rolled back via sprite.restore, Gemini heal the parser, Pinecone verify the fingerprint (1.00), and Box archive the snapshot + diff. Healed live in ~8s.
 
-Demo: [ATTACH /home/michael/fly/mender-demo.mp4 — 2:01, 1280x720, 30fps, 13.14 MB, ElevenLabs VO + motion design + 39 word-aligned captions]
+Demo: [ATTACH /home/michael/fly/mender-demo.mp4 — 2:01, 1280x720, 30fps, 12.51 MB, ElevenLabs VO + motion design + 39 word-aligned captions]
 Try it (no login): https://mender-desk-camp3.sprites.app
 Code: https://github.com/AshThunder/mender
 ```
@@ -66,6 +66,6 @@ Hard deadline: **Saturday, January 2, 2027 at 08:59 WAT** (target submit: **Frid
 
 - [x] Confirm a card is on Fly.io **Billing** (`$5/mo` Free allowance so the `$1` 7-day trial doesn't expire Jan 2–7; spend limits already set to `$2.00` + `$1.50`).
 - [x] Push `/home/michael/fly/mender` to a **public GitHub repo** (`https://github.com/AshThunder/mender`, history verified secret-clean after scrubbing `.env.example:28`).
-- [x] Record & verify the 2:01 ElevenLabs motion-design demo video (`/home/michael/fly/mender-demo.mp4`, `121.34s`, `1280x720`, `30fps`, H.264/AAC 48kHz stereo, `13.14 MB`, 39 word-aligned burned-in captions; covers `+ Watch URL`, live `Quotes to Scrape` watch, change diff + `ntfy.sh`/Discord/Slack alerts, `sprite.restore` rollback, Gemini/Pinecone/Box live proof, `403 network_policy_read_only` isolation proof, and `29` passing tests).
+- [x] Record & verify the 2:01 ElevenLabs motion-design demo video (`/home/michael/fly/mender-demo.mp4`, `121.33s`, `1280x720`, `30fps`, H.264/AAC 48kHz stereo, `12.51 MB`, 39 word-aligned burned-in captions; instant frame-0 cover + `+ Watch URL`, live `Quotes to Scrape` watch, change diff + `ntfy.sh`/Discord/Slack alerts, `sprite.restore` rollback, Gemini/Pinecone/Box live proof, `403 network_policy_read_only` isolation proof, and `29` passing tests).
 - [ ] Attach `/home/michael/fly/mender-demo.mp4`, review & post the X draft above tagging `@flydotio`, `@Box`, `@pinecone`, and verify playback logged out.
 - [ ] Submit the Google Form **by Fri Jan 1, 2027 22:00 WAT** (~11h early buffer) with your X post URL and save a confirmation screenshot.
