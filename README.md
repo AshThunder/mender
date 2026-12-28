@@ -2,7 +2,7 @@
 
 ![Mender live workbench on Fly.io Sprites 2](./docs/mender-desktop.png)
 
-**Live demo:** https://mender-desk-camp3.sprites.app · **Built for:** [Fly.io Hack-mas 2026](https://fly.io/hackmas) (Grand Prize, Second Place, Box, Pinecone) · **License:** MIT
+**Live demo:** https://mender-desk-camp3.sprites.app · **Code:** https://github.com/AshThunder/mender · **Built for:** [Fly.io Hack-mas 2026](https://fly.io/hackmas) (Grand Prize, Second Place, Box, Pinecone) · **License:** MIT
 
 ## Try it in 60 seconds (zero sign-up, zero keys)
 

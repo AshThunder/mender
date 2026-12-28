@@ -33,9 +33,9 @@ Mender splits the brain and the hands across 2 Fly.io Sprites 2 VMs:
 
 Break the live portal (+ inject a prompt), watch a poisoned $0.00 patch get rejected and rolled back via sprite.restore, Gemini heal the parser, Pinecone verify the fingerprint (1.00), and Box archive the snapshot + diff. Healed live in ~8s.
 
-Demo: [ATTACH_2_MIN_CAPTIONS_VIDEO]
+Demo: [ATTACH /home/michael/fly/mender-demo.mp4 — 1:49, 1280x720, 5.52 MB, narrated + burned-in captions]
 Try it (no login): https://mender-desk-camp3.sprites.app
-Code: [PASTE_PUBLIC_GITHUB_REPO_URL]
+Code: https://github.com/AshThunder/mender
 ```
 
 *(Check tag handles on X before posting: `@flydotio`, `@Box`, `@pinecone`.)*
@@ -55,7 +55,7 @@ Hard deadline: **Saturday, January 2, 2027 at 08:59 WAT** (target submit: **Frid
 | **What is your agent called?** `*` | `Mender` |
 | **What does your agent do?** `*` | `Mender is a sleep-wake personal watcher agent for no-API websites that checkpoints working Python parsers on an isolated, zero-connector Sprite, rolls back poisoned patches via sprite.restore, heals layout drift with Google Gemini, validates results against Pinecone fingerprints, and archives snapshots + diffs to Box.` |
 | **Which Sprites connector (or connectors) did you use?** `*` | `Google Gemini (BYOK), Box (OAuth), Pinecone (BYOK)` |
-| **Link to your code (public GitHub repo)** `*` | `[PASTE_PUBLIC_GITHUB_REPO_URL]` |
+| **Link to your code (public GitHub repo)** `*` | `https://github.com/AshThunder/mender` |
 | **Link to your demo (public URL)** `*` | `https://mender-desk-camp3.sprites.app` |
 | **Link to your post on X, Bluesky, LinkedIn, or Reddit tagging @flydotio** `*` | `[PASTE_X_POST_URL]` |
 | **Anything else you'd like the judges to know?** | `Dual-VM Sprites 2 architecture using platform lifecycle grants (sprite.start/exec/checkpoint/restore/stop) with zero Fly tokens on either VM, a 6h Africa/Lagos sleep_if_woken Automation cron, and host-enforced egress returning 403 network_policy_read_only inside mender-runner (real proof at /api/evidence/isolation and /api/evidence/run). Pairs a clearly labeled live simulated mutating portal (v1/v2/v3 + prompt injection) with real external scraping against books.toscrape.com. 16 passing automated tests (8 Pytest + 8 Vitest).` |
@@ -64,8 +64,8 @@ Hard deadline: **Saturday, January 2, 2027 at 08:59 WAT** (target submit: **Frid
 
 ## 4. Final Pre-Submit Checklist (for Chris)
 
-- [ ] Confirm a card is on Fly.io **Billing** (`$5/mo` Free allowance so the `$1` 7-day trial doesn't expire Jan 2–7; spend limits already set to `$2.00` + `$1.50`).
-- [ ] Approve pushing `/home/michael/fly/mender` to a **public GitHub repo** (run secret scan first — `.env.local` is ignored by `.gitignore`).
-- [ ] Record & attach the 2:15 captioned demo video, post on X tagging `@flydotio`, and verify the link plays logged out.
-- [ ] Open `https://mender-desk-camp3.sprites.app` in incognito (desktop + phone) and click **v2 Break + inject prompt** → **Run Mender watch** once.
-- [ ] Submit the Google Form **by Fri Jan 1, 2027 22:00 WAT** (~11h early buffer) and save a confirmation screenshot.
+- [x] Confirm a card is on Fly.io **Billing** (`$5/mo` Free allowance so the `$1` 7-day trial doesn't expire Jan 2–7; spend limits already set to `$2.00` + `$1.50`).
+- [x] Push `/home/michael/fly/mender` to a **public GitHub repo** (`https://github.com/AshThunder/mender`, history verified secret-clean after scrubbing `.env.example:28`).
+- [x] Record & verify the 1:49 captioned + narrated demo video (`/home/michael/fly/mender-demo.mp4`, `1280x720`, H.264/AAC, `5.52 MB`).
+- [ ] Attach `/home/michael/fly/mender-demo.mp4`, review & post the X draft above tagging `@flydotio`, `@Box`, `@pinecone`, and verify playback logged out.
+- [ ] Submit the Google Form **by Fri Jan 1, 2027 22:00 WAT** (~11h early buffer) with your X post URL and save a confirmation screenshot.
