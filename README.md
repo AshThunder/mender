@@ -1,15 +1,17 @@
 # Mender: self-healing Sprites 2 watcher for no-API websites
 
-![Mender live workbench on Fly.io Sprites 2](./docs/mender-desktop.png)
+![Mender live homepage on Fly.io Sprites 2](./docs/mender-home-desktop.png)
 
-**Live demo:** https://mender-desk-camp3.sprites.app · **Code:** https://github.com/AshThunder/mender · **Built for:** [Fly.io Hack-mas 2026](https://fly.io/hackmas) (Grand Prize, Second Place, Box, Pinecone) · **License:** MIT
+**Live demo:** https://mender-desk-camp3.sprites.app (`/` overview · [`/workbench`](https://mender-desk-camp3.sprites.app/workbench) live console) · **Code:** https://github.com/AshThunder/mender · **Built for:** [Fly.io Hack-mas 2026](https://fly.io/hackmas) (Grand Prize, Second Place, Box, Pinecone) · **License:** MIT
 
 ## Try it in 60 seconds (zero sign-up, zero keys)
 
-1. Open **https://mender-desk-camp3.sprites.app** (loads immediately on a real `sprites-2-live` cached run receipt with zero login gate).
+1. Open **https://mender-desk-camp3.sprites.app** to see live Dual-Sprite telemetry, the split-flap self-heal receipt, architecture schematic, and runner isolation proof, then click **Open live workbench** (or jump straight to **https://mender-desk-camp3.sprites.app/workbench**, which loads immediately on a real `sprites-2-live` cached run receipt with zero login gate).
 2. Click **v2 Break + inject prompt** (switches the live private target portal to renamed DOM classes, a `$0.00` decoy banner, and a hidden HTML prompt injection attempting to exfiltrate `$(env)`).
 3. Keep *"Test poisoned `$0.00` patch first"* checked and click **Run Mender watch** → watch Pydantic reject the decoy patch, **real `sprite.restore`** roll `mender-runner` back to the last green checkpoint, **Google Gemini** (`gemini-3.5-flash-lite`) synthesize a clean Python patch, **Pinecone** (`mender-fingerprints`) verify similarity against prior green runs, a new checkpoint save, and the snapshot + unified `.patch` upload straight into **Box**.
 4. Switch to **Books catalog** in the top bar to verify live parsing against an external public site (`https://books.toscrape.com/`), or click **+ Watch URL** to add any public `https://` website (e.g., **Quotes to Scrape** or **Hacker News**), synthesize an isolated Python parser, track item-level diffs, and test outbound alerts via `ntfy.sh`, Discord, Slack, or JSON webhooks.
+
+![Mender live workbench on Fly.io Sprites 2](./docs/mender-desktop.png)
 
 ## Proof it works
 
@@ -91,7 +93,7 @@ flowchart LR
 
 ## Tech stack
 
-- **Frontend:** Vite 6, React 18, TypeScript, Tailwind CSS v4, Lucide icons, `Archivo` + `Azeret Mono` (`DESIGN.md` — `swiss-typographic` / `exposed-blueprint-grid`, `0` slop warnings, `100/100` desktop & `62/62` mobile contrast passes)
+- **Frontend:** Vite 6, React 18, TypeScript, Tailwind CSS v4, Lucide icons, `Archivo` + `Azeret Mono` (`DESIGN.md` — `swiss-typographic` / `exposed-blueprint-grid`, `/` homepage + `/workbench` console, `0` slop warnings, `0` contrast failures across desktop and mobile)
 - **Backend (`mender-desk`):** Node 26 (local dev Node 24), Hono, TypeScript, SSRF-hardened fetcher (`url-safety.ts`), item diffing (`changes.ts`), outbound webhook alerts (`alerts.ts`), atomic disk persistence (`store.ts`), single-flight async mutex, 3-mode `live | hybrid | demo` fallback
 - **Worker (`mender-runner`):** Python 3.12, BeautifulSoup4, httpx, Pydantic v2
 - **Infra:** Fly.io Sprites 2 (`mender-desk` + `mender-runner`), Sprites Connectors (Gemini, Box, Pinecone), Sprites 2 Automations

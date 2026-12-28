@@ -128,6 +128,10 @@
   .btn-fault:hover:not(:disabled) {
     background-color: #a62717;
   }
+  .btn-fault-outline:hover:not(:disabled) {
+    background-color: var(--accent-tint);
+    border-color: var(--accent);
+  }
   .btn-ghost:hover:not(:disabled) {
     background-color: var(--surface-2);
     border-color: var(--border-strong);
