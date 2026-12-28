@@ -1,7 +1,52 @@
 export type DataMode = "live" | "hybrid" | "demo";
 export type PortalVersion = "v1" | "v2" | "v3";
-export type TargetId = "portal" | "books";
+export type TargetId = string;
 export type StepStatus = "ok" | "warn" | "fault" | "restored" | "blocked" | "info";
+
+export interface WatchConfig {
+  id: string;
+  name: string;
+  kind: "portal" | "books" | "custom";
+  url: string;
+  goal: string;
+  webhookUrl?: string;
+  createdAt: string;
+  builtin?: boolean;
+}
+
+export interface ChangeSummary {
+  hasChanges: boolean;
+  baseline: boolean;
+  added: Array<Record<string, unknown>>;
+  removed: Array<Record<string, unknown>>;
+  updated: Array<{
+    title: string;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }>;
+  unchangedCount: number;
+  summaryText: string;
+}
+
+export interface AlertDeliveryReceipt {
+  attempted: boolean;
+  delivered: boolean;
+  channel: "ntfy" | "discord" | "slack" | "webhook" | "none";
+  targetHost: string;
+  statusCode?: number;
+  detail: string;
+  sentAt: string;
+}
+
+export interface RunHistoryEntry {
+  runId: string;
+  target: string;
+  watchName: string;
+  outcome: "nominal" | "healed" | "failed";
+  changesSummary: string;
+  durationMs: number;
+  finishedAt: string;
+}
 
 export interface ConnectorInfo {
   provider: "google-gemini" | "box" | "pinecone";
@@ -68,7 +113,9 @@ export interface MenderRunReceipt {
   environment: "local-sandbox" | "sprites-2-live";
   mode: DataMode;
   target: TargetId;
-  portalVersion: PortalVersion | "live-catalog";
+  watchName?: string;
+  watchUrl?: string;
+  portalVersion: PortalVersion | "live-catalog" | string;
   startedAt: string;
   finishedAt: string;
   durationMs: number;
@@ -87,6 +134,8 @@ export interface MenderRunReceipt {
   finalVerify: VerifyReceipt;
   fingerprint: FingerprintCheck;
   boxArchive: BoxArchiveReceipt | null;
+  changes?: ChangeSummary;
+  alert?: AlertDeliveryReceipt | null;
   steps: PipelineStep[];
   checkpoints: CheckpointRecord[];
   connectors: ConnectorInfo[];
@@ -115,10 +164,10 @@ export interface AppStatePayload {
   };
   connectors: ConnectorInfo[];
   checkpoints: CheckpointRecord[];
-  lastRuns: {
-    portal: MenderRunReceipt | null;
-    books: MenderRunReceipt | null;
-  };
+  lastRuns: Record<string, MenderRunReceipt | null>;
   cachedReceipt: MenderRunReceipt | null;
   isolationProof: IsolationProof | null;
+  watches: WatchConfig[];
+  recentRuns: RunHistoryEntry[];
+  maxCustomWatches: number;
 }

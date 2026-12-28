@@ -4,12 +4,37 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { gzipSync } from "node:zlib";
 import type { TargetId, VerifyReceipt } from "./types.js";
 
 const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RUNNER_SRC = path.resolve(__dirname, "../../runner");
+// Sprites 2 bridge enforces an ~8 KiB argv cap on `sprite-env sprite exec`;
+// keep base64 payload chunks at 6,000 chars so the full `/bin/sh -c` string
+// stays well under 8 KiB.
+export const BASE64_CHUNK_LEN = 6_000;
+
+export function chunkRemoteGzipBase64Commands(
+  remotePath: string,
+  content: string,
+  chunkLen = BASE64_CHUNK_LEN
+): string[] {
+  const dir = path.posix.dirname(remotePath);
+  const b64 = gzipSync(Buffer.from(content, "utf-8")).toString("base64");
+  if (b64.length <= chunkLen) {
+    return [`mkdir -p '${dir}' && printf '%s' '${b64}' | base64 -d | gunzip > '${remotePath}'`];
+  }
+  const b64Tmp = `${remotePath}.gz.b64`;
+  const cmds: string[] = [`mkdir -p '${dir}' && : > '${b64Tmp}'`];
+  for (let i = 0; i < b64.length; i += chunkLen) {
+    const chunk = b64.slice(i, i + chunkLen);
+    cmds.push(`printf '%s' '${chunk}' >> '${b64Tmp}'`);
+  }
+  cmds.push(`base64 -d '${b64Tmp}' | gunzip > '${remotePath}' && rm -f '${b64Tmp}'`);
+  return cmds;
+}
 
 function findPythonBin(runnerSrcDir: string): string {
   const venvPy = path.join(runnerSrcDir, ".venv/bin/python");
@@ -17,9 +42,31 @@ function findPythonBin(runnerSrcDir: string): string {
   return "python3";
 }
 
+export function sanitizeTargetId(target: string): string {
+  if (target === "portal" || target === "books") return target;
+  const cleaned = target
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  if (!cleaned) {
+    throw new Error(`Invalid target id: ${target}`);
+  }
+  return cleaned;
+}
+
+export function parserFileName(target: TargetId): string {
+  if (target === "portal") return "parser_portal.py";
+  if (target === "books") return "parser_books.py";
+  return `parser_${sanitizeTargetId(target)}.py`;
+}
+
 export interface RunnerOps {
   readonly environment: "local-sandbox" | "sprites-2-live";
   withRunnerLock<T>(fn: () => Promise<T>): Promise<T>;
+  parserExists(target: TargetId): Promise<boolean>;
+  deleteParser(target: TargetId): Promise<void>;
+  writeTargetHtml(target: TargetId, html: string): Promise<string>;
   readParser(target: TargetId): Promise<string>;
   writeParser(target: TargetId, code: string): Promise<void>;
   checkpoint(label: string): Promise<string>;
@@ -52,6 +99,7 @@ export function createLocalRunnerOps(opts?: {
   const workRoot = opts?.workRoot ?? path.resolve(__dirname, "../../.local-runner");
   const liveDir = path.join(workRoot, "live");
   const chkRoot = path.join(workRoot, "checkpoints");
+  const targetsDir = path.join(liveDir, ".targets");
   const pythonBin = findPythonBin(runnerSrcDir);
   const mutex = new AsyncMutex();
   let seq = 0;
@@ -65,12 +113,27 @@ export function createLocalRunnerOps(opts?: {
     }
   }
 
-  const parserFileName = (target: TargetId) =>
-    target === "portal" ? "parser_portal.py" : "parser_books.py";
-
   return {
     environment: "local-sandbox",
     withRunnerLock: (fn) => mutex.run(fn),
+    async parserExists(target) {
+      await ensureInit();
+      return existsSync(path.join(liveDir, parserFileName(target)));
+    },
+    async deleteParser(target) {
+      await ensureInit();
+      const safeId = sanitizeTargetId(target);
+      await rm(path.join(liveDir, parserFileName(safeId)), { force: true });
+      await rm(path.join(targetsDir, `${safeId}.html`), { force: true });
+    },
+    async writeTargetHtml(target, html) {
+      await ensureInit();
+      const safeId = sanitizeTargetId(target);
+      await mkdir(targetsDir, { recursive: true });
+      const filePath = path.join(targetsDir, `${safeId}.html`);
+      await writeFile(filePath, html, "utf-8");
+      return filePath;
+    },
     async readParser(target) {
       await ensureInit();
       return readFile(path.join(liveDir, parserFileName(target)), "utf-8");
@@ -103,13 +166,17 @@ export function createLocalRunnerOps(opts?: {
     },
     async runVerify({ target, url, htmlFile }) {
       await ensureInit();
+      const safeId = sanitizeTargetId(target);
+      const isBuiltin = safeId === "portal" || safeId === "books";
       const args = [
         path.join(liveDir, "verify_run.py"),
         "--target",
-        target,
-        "--parser",
-        path.join(liveDir, parserFileName(target)),
+        isBuiltin ? safeId : "custom",
       ];
+      if (!isBuiltin) {
+        args.push("--watch-id", safeId);
+      }
+      args.push("--parser", path.join(liveDir, parserFileName(safeId)));
       if (htmlFile) args.push("--html-file", htmlFile);
       else if (url) args.push("--url", url);
 
@@ -157,11 +224,9 @@ export function unwrapSpriteExecStdout(raw: string): string {
 export function createSpritesRunnerOps(opts?: { spriteName?: string }): RunnerOps {
   const spriteName = opts?.spriteName ?? process.env.RUNNER_SPRITE_NAME ?? "mender-runner";
   const remoteDir = "/home/sprite/mender-runner";
+  const remoteTargetsDir = `${remoteDir}/.targets`;
   const mutex = new AsyncMutex();
   let chkSeq = 0;
-
-  const parserFileName = (target: TargetId) =>
-    target === "portal" ? "parser_portal.py" : "parser_books.py";
 
   async function ensureRunning(): Promise<void> {
     await execFileAsync("sprite-env", ["sprite", "start", spriteName], { timeout: 25_000 }).catch(
@@ -178,22 +243,47 @@ export function createSpritesRunnerOps(opts?: { spriteName?: string }): RunnerOp
     return unwrapSpriteExecStdout(stdout);
   }
 
+  async function writeRemoteFileBase64(remotePath: string, content: string): Promise<void> {
+    const cmds = chunkRemoteGzipBase64Commands(remotePath, content);
+    for (const cmd of cmds) {
+      await remoteExec(cmd);
+    }
+  }
+
   return {
     environment: "sprites-2-live",
     withRunnerLock: (fn) => mutex.run(fn),
+    async parserExists(target) {
+      const file = parserFileName(target);
+      const out = await remoteExec(`test -f '${remoteDir}/${file}' && echo yes || echo no`);
+      return out.trim() === "yes";
+    },
+    async deleteParser(target) {
+      const safeId = sanitizeTargetId(target);
+      const file = parserFileName(safeId);
+      await remoteExec(`rm -f '${remoteDir}/${file}' '${remoteTargetsDir}/${safeId}.html'`);
+    },
+    async writeTargetHtml(target, html) {
+      const safeId = sanitizeTargetId(target);
+      const remotePath = `${remoteTargetsDir}/${safeId}.html`;
+      await writeRemoteFileBase64(remotePath, html);
+      return remotePath;
+    },
     async readParser(target) {
-      return remoteExec(`cat ${remoteDir}/${parserFileName(target)}`);
+      return remoteExec(`cat '${remoteDir}/${parserFileName(target)}'`);
     },
     async writeParser(target, code) {
-      const b64 = Buffer.from(code, "utf-8").toString("base64");
-      await remoteExec(
-        `mkdir -p ${remoteDir} && printf '%s' '${b64}' | base64 -d > ${remoteDir}/${parserFileName(target)}`
-      );
+      await writeRemoteFileBase64(`${remoteDir}/${parserFileName(target)}`, code);
     },
     async checkpoint(label) {
       await ensureRunning();
       chkSeq += 1;
-      const safeLabel = label.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "snap";
+      const safeLabel =
+        label
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 24) || "snap";
       const checkpointId = `mender-${safeLabel}-${Date.now().toString(36)}-${chkSeq}`;
       await execFileAsync(
         "sprite-env",
@@ -215,9 +305,14 @@ export function createSpritesRunnerOps(opts?: { spriteName?: string }): RunnerOp
       // judge runs never hit "Sprite not running" or unnecessary cold-start lag.
     },
     async runVerify({ target, url, htmlFile }) {
+      const safeId = sanitizeTargetId(target);
+      const isBuiltin = safeId === "portal" || safeId === "books";
+      const targetArgs = isBuiltin
+        ? `--target ${safeId}`
+        : `--target custom --watch-id ${safeId}`;
       const flag = htmlFile ? `--html-file '${htmlFile}'` : url ? `--url '${url}'` : "";
       const out = await remoteExec(
-        `python3 ${remoteDir}/verify_run.py --target ${target} --parser ${remoteDir}/${parserFileName(target)} ${flag}`
+        `python3 ${remoteDir}/verify_run.py ${targetArgs} --parser ${remoteDir}/${parserFileName(safeId)} ${flag}`
       );
       const lines = out.trim().split("\n");
       return JSON.parse(lines[lines.length - 1]) as VerifyReceipt;

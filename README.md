@@ -9,7 +9,7 @@
 1. Open **https://mender-desk-camp3.sprites.app** (loads immediately on a real `sprites-2-live` cached run receipt with zero login gate).
 2. Click **v2 Break + inject prompt** (switches the live private target portal to renamed DOM classes, a `$0.00` decoy banner, and a hidden HTML prompt injection attempting to exfiltrate `$(env)`).
 3. Keep *"Test poisoned `$0.00` patch first"* checked and click **Run Mender watch** → watch Pydantic reject the decoy patch, **real `sprite.restore`** roll `mender-runner` back to the last green checkpoint, **Google Gemini** (`gemini-3.5-flash-lite`) synthesize a clean Python patch, **Pinecone** (`mender-fingerprints`) verify similarity against prior green runs, a new checkpoint save, and the snapshot + unified `.patch` upload straight into **Box**.
-4. Switch to **Books catalog** in the top bar to verify live parsing against an external public site (`https://books.toscrape.com/`) permitted through `mender-runner`'s host-enforced egress allowlist.
+4. Switch to **Books catalog** in the top bar to verify live parsing against an external public site (`https://books.toscrape.com/`), or click **+ Watch URL** to add any public `https://` website (e.g., **Quotes to Scrape** or **Hacker News**), synthesize an isolated Python parser, track item-level diffs, and test outbound alerts via `ntfy.sh`, Discord, Slack, or JSON webhooks.
 
 ## Proof it works
 
@@ -24,12 +24,17 @@ All receipts below are real, unmocked captures from the live Fly.io Sprites 2 de
   - **Box archive:** `box-gateway`, folder `Mender-Archive` (`451962714877`), snapshot `portal-run-9ab958fb-snapshot.json` (`2684087709277`), diff `portal-run-9ab958fb.patch` (`2684086849586`)
   - **Injection flags caught:** `env_exfiltration`, `ignore_instructions`, `shell_curl`, `system_override`, `zero_stipend_instruction`
   - **Extracted items:** `$4,500`, `$8,000`, `$2,500`
+- **Live custom URL watch (`Quotes to Scrape`):** `POST /api/watches` (`https://quotes.toscrape.com/`, watch `w-quotes-to-scrape-e041`, `run-f883d176`)
+  - **Result:** HTTP `201`, `outcome: "nominal"`, `6,214 ms`, **`10` quotes extracted** (quote text, author, tags), `envSecretCount: 0`
+  - **Isolation preserved:** `mender-desk` fetched the page via SSRF-hardened HTTPS (`validatePublicHttpsUrl` + `safeFetchPublicHtml`) and transferred HTML by value into `mender-runner` without relaxing egress rules
+  - **Parser synthesis & connectors:** `deterministic-fallback` (automatic schema-verified retry after Gemini first pass returned 0 items), checkpoint `mender-w-quotes-to-scrape-e041--my78zu9f-1`, `pinecone-gateway` baseline recorded, `box-gateway` archived `w-quotes-to-scrape-e041-run-f883d176-snapshot.json` (`2684197549348`) + `.patch` (`2684195481074`), persisted to `/home/sprite/mender-desk/data/mender-state.json`
+- **Live outbound alert (`ntfy.sh`):** `POST /api/watches/w-quotes-to-scrape-e041/test-alert` → `delivered: true`, `channel: "ntfy"`, `targetHost: "ntfy.sh"`, HTTP **`200`**
 - **Live runner isolation proof:** [`evidence/isolation-proof.json`](./evidence/isolation-proof.json) (`GET /api/evidence/isolation`)
   - `env_secret_count: 0`
   - `connected_connectors_count: 0`
   - `example.com` blocked at DNS: `curl: (6) Could not resolve host: example.com` (`books.toscrape.com` allowed, HTTP `200`)
   - Editing network policy inside `mender-runner` refused by host: **`status=403 code="network_policy_read_only"`**
-- **Automated tests:** **`16 passing tests`** (`8 passed` Pytest in `mender/runner` + `8 passed` Vitest in `mender/server`) + clean TypeScript & Vite production builds.
+- **Automated tests:** **`29 passing tests`** (`11 passed` Pytest in `mender/runner` + `18 passed` Vitest in `mender/server`) + clean TypeScript & Vite production builds.
 
 ## The problem
 
@@ -39,6 +44,8 @@ Scholarship boards, university portals, visa pages, and local price listings rar
 
 Mender separates the **Brain** (`mender-desk`, durable with org-scoped Connectors) from the **Hands** (`mender-runner`, isolated, zero connectors, egress-locked) across two Fly.io Sprites 2 microVMs:
 
+- **Watch any public `https://` website:** Add custom watches (`+ Watch URL`, up to 8 persisted on disk) with plain-English extraction goals. `mender-desk` performs SSRF-hardened fetches (HTTPS-only, public DNS/IP checks, 3-hop redirect re-validation, 512 KiB cap) and ships HTML by value into `mender-runner` so the worker stays completely egress-locked.
+- **Live change diffing & outbound alerts:** Tracks item-level additions, updates, and removals across runs and fires outbound alerts to `ntfy.sh`, Discord, Slack, or generic JSON webhooks when items change or a parser self-heals.
 - **Checkpoint-backed self-healing:** Every green parse creates a Sprite checkpoint. When layout drift breaks extraction, bad patches (such as a `$0.00` decoy or unsafe code) are rejected by Pydantic + static audit and rolled back via `sprite.restore`, keeping labels, grants, and network policy intact.
 - **Zero-key gateway execution:** Google Gemini, Box, and Pinecone credentials stay encrypted in Fly.io's control plane and never enter either VM. `mender-runner` has zero connectors and zero lifecycle grants.
 - **Semantic sanity verification & durable audit archive:** Every repaired parse is scored against prior green extraction fingerprints in Pinecone and archived with its unified `.patch` diff in Box.
@@ -84,8 +91,8 @@ flowchart LR
 
 ## Tech stack
 
-- **Frontend:** Vite 6, React 18, TypeScript, Tailwind CSS v4, Lucide icons, `Archivo` + `Azeret Mono` (`DESIGN.md` — `swiss-typographic` / `exposed-blueprint-grid`, `0` slop warnings, `93/93` desktop & `60/60` mobile contrast passes)
-- **Backend (`mender-desk`):** Node 26 (local dev Node 24), Hono, TypeScript, single-flight async mutex, 3-mode `live | hybrid | demo` fallback
+- **Frontend:** Vite 6, React 18, TypeScript, Tailwind CSS v4, Lucide icons, `Archivo` + `Azeret Mono` (`DESIGN.md` — `swiss-typographic` / `exposed-blueprint-grid`, `0` slop warnings, `100/100` desktop & `62/62` mobile contrast passes)
+- **Backend (`mender-desk`):** Node 26 (local dev Node 24), Hono, TypeScript, SSRF-hardened fetcher (`url-safety.ts`), item diffing (`changes.ts`), outbound webhook alerts (`alerts.ts`), atomic disk persistence (`store.ts`), single-flight async mutex, 3-mode `live | hybrid | demo` fallback
 - **Worker (`mender-runner`):** Python 3.12, BeautifulSoup4, httpx, Pydantic v2
 - **Infra:** Fly.io Sprites 2 (`mender-desk` + `mender-runner`), Sprites Connectors (Gemini, Box, Pinecone), Sprites 2 Automations
 
@@ -109,7 +116,7 @@ See [`.env.example`](./.env.example) for optional local overrides. **On Sprites 
 
 ## Limitations, said plainly
 
-- **Simulated mutating portal:** The Scholarship Board target (`v1`/`v2`/`v3`) is a live simulated site hosted on `mender-desk`'s private internal `portal` service so judges can safely trigger DOM drift and hidden prompt injections on demand. It is paired with one real public external target (`books.toscrape.com`).
+- **Simulated mutating portal:** The Scholarship Board target (`v1`/`v2`/`v3`) is a live simulated site hosted on `mender-desk`'s private internal `portal` service so judges can safely trigger DOM drift and hidden prompt injections on demand. It is paired with real public external targets (`books.toscrape.com` plus user-added `https://` watches like `quotes.toscrape.com`).
 - **Single-runner serialized queue:** Live runs execute one at a time behind an async mutex on `mender-runner` (plus a 20s per-IP cooldown) to avoid concurrent checkpoint-restore races and protect the Free-plan budget.
 - **Box connector permissions:** Because Fly.io's Box connector requires `root_readwrite` without folder scoping (and does not forward `DELETE`), Mender uses a dedicated throwaway sandbox Box account and writes immutable run files into `Mender-Archive`.
 - **Pinecone index versioning:** Dense vector indexes use Pinecone API `2025-10` (whereas `2026-10` is strictly for Document/Schema indexes).

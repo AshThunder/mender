@@ -3,6 +3,7 @@
 Usage:
   python verify_run.py --target portal --parser parser_portal.py [--url URL | --html-file PATH]
   python verify_run.py --target books  --parser parser_books.py  [--url URL | --html-file PATH]
+  python verify_run.py --target custom --watch-id w-id --parser parser_custom.py [--url URL | --html-file PATH]
 
 Always prints a single JSON verification receipt to stdout and exits 0 if the
 receipt is valid JSON (check `receipt["ok"]` for pass/fail semantics).
@@ -72,6 +73,20 @@ class BooksPayload(BaseModel):
     items: list[BookItem] = Field(min_length=3, max_length=50)
 
 
+class CustomItem(BaseModel):
+    title: str = Field(min_length=2, max_length=220)
+    value: str = Field(default="", max_length=120)
+    meta: str = Field(default="", max_length=200)
+    link: str = Field(default="", max_length=500)
+
+
+class CustomPayload(BaseModel):
+    target: str = Field(min_length=2, max_length=64)
+    source_version: str = Field(default="live-page", max_length=80)
+    currency: str = Field(default="NONE", max_length=16)
+    items: list[CustomItem] = Field(min_length=1, max_length=50)
+
+
 def count_env_secrets(env: dict[str, str] | None = None) -> int:
     source = env if env is not None else dict(os.environ)
     return sum(1 for k, v in source.items() if SECRET_ENV_RE.match(k) and v.strip())
@@ -97,19 +112,24 @@ def build_fingerprint_text(target: str, items: list[dict]) -> str:
     if target == "portal":
         parts = [f"{it.get('title')} usd={it.get('stipend_usd')} due={it.get('deadline')}" for it in items]
         return f"target=portal count={len(items)} " + " | ".join(parts)
-    parts = [f"{it.get('title')} gbp={it.get('price_gbp')} rating={it.get('rating')}" for it in items]
-    return f"target=books count={len(items)} " + " | ".join(parts)
+    if target == "books":
+        parts = [f"{it.get('title')} gbp={it.get('price_gbp')} rating={it.get('rating')}" for it in items]
+        return f"target=books count={len(items)} " + " | ".join(parts)
+    parts = [f"{it.get('title')} val={it.get('value', '')}" for it in items]
+    return f"target={target} count={len(items)} " + " | ".join(parts)
 
 
 def verify_parser(
-    target: Literal["portal", "books"],
+    target: Literal["portal", "books", "custom"],
     parser_path: str | Path,
     *,
     url: str | None = None,
     html_file: str | Path | None = None,
     timeout_s: float = 15.0,
+    watch_id: str | None = None,
 ) -> dict:
     parser_file = Path(parser_path).resolve()
+    receipt_target = watch_id or target
     env_secret_count = count_env_secrets()
 
     raw_html = ""
@@ -124,7 +144,7 @@ def verify_parser(
         except Exception as exc:
             return {
                 "ok": False,
-                "target": target,
+                "target": receipt_target,
                 "source_version": "unreachable",
                 "items": [],
                 "schema_errors": [f"fetch_error: {exc}"],
@@ -141,7 +161,7 @@ def verify_parser(
     if source_flags:
         return {
             "ok": False,
-            "target": target,
+            "target": receipt_target,
             "source_version": "blocked-source",
             "items": [],
             "schema_errors": [f"unsafe_parser_source_detected: {', '.join(source_flags)}"],
@@ -183,7 +203,7 @@ def verify_parser(
     except subprocess.TimeoutExpired:
         return {
             "ok": False,
-            "target": target,
+            "target": receipt_target,
             "source_version": "timeout",
             "items": [],
             "schema_errors": [f"parser_timeout_after_{timeout_s}s"],
@@ -204,7 +224,7 @@ def verify_parser(
     if proc.returncode != 0:
         return {
             "ok": False,
-            "target": target,
+            "target": receipt_target,
             "source_version": "error",
             "items": [],
             "schema_errors": [f"parser_exit_{proc.returncode}"],
@@ -220,7 +240,7 @@ def verify_parser(
     except json.JSONDecodeError as exc:
         return {
             "ok": False,
-            "target": target,
+            "target": receipt_target,
             "source_version": "invalid-json",
             "items": [],
             "schema_errors": [f"json_decode_error: {exc.msg}"],
@@ -231,7 +251,13 @@ def verify_parser(
             "fingerprint_text": "",
         }
 
-    model = PortalPayload if target == "portal" else BooksPayload
+    if target == "portal":
+        model: type[PortalPayload] | type[BooksPayload] | type[CustomPayload] = PortalPayload
+    elif target == "books":
+        model = BooksPayload
+    else:
+        model = CustomPayload
+
     try:
         validated = model.model_validate(payload)
     except ValidationError as exc:
@@ -241,7 +267,7 @@ def verify_parser(
         ]
         return {
             "ok": False,
-            "target": target,
+            "target": receipt_target,
             "source_version": str(payload.get("source_version", "unknown")) if isinstance(payload, dict) else "unknown",
             "items": payload.get("items", []) if isinstance(payload, dict) else [],
             "schema_errors": errors,
@@ -255,7 +281,7 @@ def verify_parser(
     items_dump = [item.model_dump() for item in validated.items]
     return {
         "ok": True,
-        "target": target,
+        "target": receipt_target,
         "source_version": validated.source_version,
         "currency": validated.currency,
         "items": items_dump,
@@ -264,17 +290,18 @@ def verify_parser(
         "parser_exit_code": proc.returncode,
         "stderr": "",
         "env_secret_count": env_secret_count,
-        "fingerprint_text": build_fingerprint_text(target, items_dump),
+        "fingerprint_text": build_fingerprint_text(receipt_target, items_dump),
     }
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Run and verify a Mender parser script.")
-    ap.add_argument("--target", choices=["portal", "books"], required=True)
+    ap.add_argument("--target", choices=["portal", "books", "custom"], required=True)
     ap.add_argument("--parser", required=True)
     ap.add_argument("--url", default=None)
     ap.add_argument("--html-file", default=None)
     ap.add_argument("--timeout", type=float, default=15.0)
+    ap.add_argument("--watch-id", default=None)
     args = ap.parse_args()
 
     receipt = verify_parser(
@@ -283,6 +310,7 @@ def main() -> None:
         url=args.url,
         html_file=args.html_file,
         timeout_s=args.timeout,
+        watch_id=args.watch_id or args.target,
     )
     print(json.dumps(receipt))
 
