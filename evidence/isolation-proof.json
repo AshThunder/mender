@@ -1,0 +1,11 @@
+{
+  "environment": "sprites-2-live",
+  "sprite": "mender-runner",
+  "captured_at": "2026-12-26T17:30:51Z",
+  "env_secret_count": 0,
+  "connected_connectors_count": 0,
+  "egress_dns_blocked": true,
+  "egress_probe_output": "curl: (6) Could not resolve host: example.com",
+  "network_policy_locked": true,
+  "network_policy_edit_output": "sprite-env: bridge request failed status=403 body={\"error\":{\"code\":\"network_policy_read_only\",\"details\":{},\"message\":\"The network policy can only be changed through the Sprites API.\",\"request_id\":null}}"
+}

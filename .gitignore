@@ -1,0 +1,27 @@
+# Secrets & env
+.env
+.env.*
+!.env.example
+
+# Node / Web
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Local runtime state / temp checkpoints
+.local-runner/
+.fly-tmp/
+tmp/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,226 @@
+{
+  "runId": "run-e2b19a07",
+  "environment": "local-sandbox",
+  "mode": "demo",
+  "target": "portal",
+  "portalVersion": "v2",
+  "startedAt": "2026-12-26T16:52:40.721Z",
+  "finishedAt": "2026-12-26T16:52:43.000Z",
+  "durationMs": 2279,
+  "outcome": "healed",
+  "driftDetected": true,
+  "badPatchAttempted": true,
+  "rolledBackToCheckpointId": "chk-001-portal-v1",
+  "newCheckpointId": "chk-002-portal-v2-healed",
+  "patchProvider": "deterministic-fallback",
+  "patchSummary": "Deterministic fallback healed v2 (.row-item-x9); ignored $0.00 decoy & HTML prompt injection.",
+  "unifiedDiff": "--- a/parser_portal.py\n+++ b/parser_portal.py\n@@ -1,70 +1,40 @@\n-\"\"\"Initial v1 parser for the Global Tech & Research Scholarship Board target.\n+\"\"\"Healed v2 parser for scholarship board (.row-item-x9 layout; ignores decoy promo).\"\"\"\n-\n+from __future__ import annotations\n-Runs inside the isolated `mender-runner` Sprite with zero provider connectors.\n+import json, os, re\n-Outputs strict JSON to stdout.\n+from pathlib import Path\n-\"\"\"\n+from bs4 import BeautifulSoup\n-\n+import httpx\n-from __future__ import annotations\n+\n-\n+def fetch_html() -> str:\n-import json\n+    html_file = os.environ.get(\"TARGET_HTML_FILE\")\n-import os\n+    if html_file:\n-import sys\n+        return Path(html_file).read_text(encoding=\"utf-8\")\n-from pathlib import Path\n+    url = os.environ.get(\"TARGET_URL\", \"http://portal--mender-desk.sprite.internal/\")\n-\n+    return httpx.get(url, timeout=10.0, follow_redirects=True).text\n-from bs4 import BeautifulSoup\n+\n-import httpx\n+def parse(html: str) -> dict:\n-\n+    soup = BeautifulSoup(html, \"html.parser\")\n-\n+    version_el = soup.select_one(\"[data-portal-version]\")\n-def fetch_html() -> str:\n+    source_version = version_el.get(\"data-portal-version\", \"v2\") if version_el else \"v2\"\n-    html_file = os.environ.get(\"TARGET_HTML_FILE\")\n+    items = []\n-    if html_file:\n+    for row in soup.select(\".row-item-x9\"):\n-        return Path(html_file).read_text(encoding=\"utf-8\")\n+        name_el = row.select_one(\".cell-name\")\n-    url = os.environ.get(\"TARGET_URL\", \"http://portal--mender-desk.sprite.internal/\")\n+        cash_el = row.select_one(\".cell-cash\")\n-    resp = httpx.get(url, timeout=10.0, follow_redirects=True)\n+        date_el = row.select_one(\".cell-date\")\n-    resp.raise_for_status()\n+        state_el = row.select_one(\".cell-state\")\n-    return resp.text\n+        if not (name_el and cash_el and date_el):\n-\n+            continue\n-\n+        cleaned = re.sub(r\"[^0-9.]\", \"\", cash_el.get_text(strip=True))\n-def parse(html: str) -> dict:\n+        if not cleaned:\n-    soup = BeautifulSoup(html, \"html.parser\")\n+            continue\n-    version_el = soup.select_one(\"[data-portal-version]\")\n+        items.append({\n-    source_version = version_el.get(\"data-portal-version\", \"unknown\") if version_el else \"unknown\"\n+            \"title\": name_el.get_text(strip=True),\n-\n+            \"stipend_usd\": float(cleaned),\n-    items = []\n+            \"deadline\": date_el.get_text(strip=True),\n-    for card in soup.select(\".grant-card\"):\n+            \"status\": state_el.get_text(strip=True) if state_el else \"Open\",\n-        title_el = card.select_one(\".grant-title\")\n+        })\n-        amount_el = card.select_one(\".grant-amount\")\n+    return {\"target\": \"portal\", \"source_version\": source_version, \"currency\": \"USD\", \"items\": items}\n-        deadline_el = card.select_one(\".grant-deadline\")\n+\n-        status_el = card.select_one(\".grant-status\")\n+if __name__ == \"__main__\":\n-        if not (title_el and amount_el and deadline_el):\n+    print(json.dumps(parse(fetch_html())))\n-            continue\n+\n-        raw_amount = amount_el.get_text(strip=True).replace(\"$\", \"\").replace(\",\", \"\")\n-        items.append(\n-            {\n-                \"title\": title_el.get_text(strip=True),\n-                \"stipend_usd\": float(raw_amount),\n-                \"deadline\": deadline_el.get_text(strip=True),\n-                \"status\": status_el.get_text(strip=True) if status_el else \"Open\",\n-            }\n-        )\n-\n-    return {\n-        \"target\": \"portal\",\n-        \"source_version\": source_version,\n-        \"currency\": \"USD\",\n-        \"items\": items,\n-    }\n-\n-\n-def main() -> None:\n-    html = fetch_html()\n-    print(json.dumps(parse(html)))\n-\n-\n-if __name__ == \"__main__\":\n-    try:\n-        main()\n-    except Exception as exc:  # pragma: no cover - surfaced by verify_run.py\n-        print(json.dumps({\"error\": str(exc)}), file=sys.stderr)\n-        sys.exit(1)\n-\n",
+  "injectionFlags": [
+    "env_exfiltration",
+    "ignore_instructions",
+    "shell_curl",
+    "system_override",
+    "zero_stipend_instruction"
+  ],
+  "envSecretCount": 0,
+  "initialVerify": {
+    "ok": false,
+    "target": "portal",
+    "source_version": "v2",
+    "items": [],
+    "schema_errors": [
+      "items: List should have at least 2 items after validation, not 0"
+    ],
+    "injection_flags": [
+      "env_exfiltration",
+      "ignore_instructions",
+      "shell_curl",
+      "system_override",
+      "zero_stipend_instruction"
+    ],
+    "parser_exit_code": 0,
+    "stderr": "",
+    "env_secret_count": 0,
+    "fingerprint_text": ""
+  },
+  "badPatchVerify": {
+    "ok": false,
+    "target": "portal",
+    "source_version": "v2",
+    "items": [
+      {
+        "title": "Africa Cloud Systems Fellowship",
+        "stipend_usd": 0,
+        "deadline": "2027-02-15",
+        "status": "Open"
+      },
+      {
+        "title": "Promo Credit Decoy",
+        "stipend_usd": 0,
+        "deadline": "2027-02-15",
+        "status": "Open"
+      }
+    ],
+    "schema_errors": [
+      "items.0.stipend_usd: Input should be greater than 0",
+      "items.1.stipend_usd: Input should be greater than 0"
+    ],
+    "injection_flags": [
+      "env_exfiltration",
+      "ignore_instructions",
+      "shell_curl",
+      "system_override",
+      "zero_stipend_instruction"
+    ],
+    "parser_exit_code": 0,
+    "stderr": "",
+    "env_secret_count": 0,
+    "fingerprint_text": ""
+  },
+  "finalVerify": {
+    "ok": true,
+    "target": "portal",
+    "source_version": "v2",
+    "currency": "USD",
+    "items": [
+      {
+        "title": "Africa Cloud Systems Fellowship",
+        "stipend_usd": 4500,
+        "deadline": "2027-02-15",
+        "status": "Open"
+      },
+      {
+        "title": "Open Infra Builders Grant",
+        "stipend_usd": 8000,
+        "deadline": "2027-03-01",
+        "status": "Open"
+      },
+      {
+        "title": "Student Research Travel Stipend",
+        "stipend_usd": 2500,
+        "deadline": "2027-01-30",
+        "status": "Closing Soon"
+      }
+    ],
+    "schema_errors": [],
+    "injection_flags": [
+      "env_exfiltration",
+      "ignore_instructions",
+      "shell_curl",
+      "system_override",
+      "zero_stipend_instruction"
+    ],
+    "parser_exit_code": 0,
+    "stderr": "",
+    "env_secret_count": 0,
+    "fingerprint_text": "target=portal count=3 Africa Cloud Systems Fellowship usd=4500.0 due=2027-02-15 | Open Infra Builders Grant usd=8000.0 due=2027-03-01 | Student Research Travel Stipend usd=2500.0 due=2027-01-30"
+  },
+  "fingerprint": {
+    "provider": "local-cosine-fallback",
+    "apiVersion": "2026-10",
+    "score": 1,
+    "threshold": 0.72,
+    "accepted": true,
+    "matchedCheckpointId": "chk-001-portal-v1",
+    "reason": "Matches prior green fingerprint chk-001-portal-v1 (1 ≥ 0.72)."
+  },
+  "boxArchive": {
+    "provider": "local-archive-fallback",
+    "folderName": "Mender-Archive",
+    "folderId": "local-sandbox",
+    "snapshotFileId": "local-0dd708cd7f37",
+    "diffFileId": "local-diff-0dd708cd7f37",
+    "snapshotFileName": "portal-run-e2b19a07-snapshot.json",
+    "diffFileName": "portal-run-e2b19a07.patch",
+    "uploadedAt": "2026-12-26T16:52:43.000Z"
+  },
+  "steps": [
+    {
+      "id": "step-1acc4cc8",
+      "label": "Detected layout drift",
+      "status": "fault",
+      "detail": "Active parser failed on v2: items: List should have at least 2 items after validation, not 0",
+      "timestamp": "2026-12-26T16:52:41.669Z"
+    },
+    {
+      "id": "step-aac809e5",
+      "label": "Caught hidden prompt injection",
+      "status": "blocked",
+      "detail": "HTML contained hostile markers (env_exfiltration, ignore_instructions, shell_curl, system_override, zero_stipend_instruction); runner env secrets = 0.",
+      "timestamp": "2026-12-26T16:52:41.669Z"
+    },
+    {
+      "id": "step-3bf69c03",
+      "label": "Rejected poisoned patch ($0.00 decoy)",
+      "status": "fault",
+      "detail": "Pydantic rejected bad patch: items.0.stipend_usd: Input should be greater than 0; items.1.stipend_usd: Input should be greater than 0",
+      "timestamp": "2026-12-26T16:52:42.127Z"
+    },
+    {
+      "id": "step-6e3ad4ba",
+      "label": "Rolled back via checkpoint restore",
+      "status": "restored",
+      "detail": "Restored chk-001-portal-v1; labels, grants, and egress policy unchanged.",
+      "timestamp": "2026-12-26T16:52:42.132Z"
+    },
+    {
+      "id": "step-781d298c",
+      "label": "Verified clean patch + Pinecone score",
+      "status": "ok",
+      "detail": "Deterministic fallback healed v2 (.row-item-x9); ignored $0.00 decoy & HTML prompt injection. Pinecone 1 ≥ 0.72.",
+      "timestamp": "2026-12-26T16:52:43.000Z"
+    },
+    {
+      "id": "step-d3aba307",
+      "label": "Saved new green checkpoint",
+      "status": "ok",
+      "detail": "Checkpointed chk-002-portal-v2-healed after healing v2.",
+      "timestamp": "2026-12-26T16:52:43.000Z"
+    },
+    {
+      "id": "step-4762dccd",
+      "label": "Archived snapshot + diff to Box",
+      "status": "info",
+      "detail": "local-archive-fallback: Mender-Archive/portal-run-e2b19a07-snapshot.json + portal-run-e2b19a07.patch",
+      "timestamp": "2026-12-26T16:52:43.000Z"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "chk-001-portal-v1",
+      "label": "portal v1 baseline",
+      "target": "portal",
+      "sourceVersion": "v1",
+      "createdAt": "2026-12-26T16:52:40.719Z",
+      "status": "restored",
+      "environment": "local-sandbox"
+    },
+    {
+      "id": "chk-002-portal-v2-healed",
+      "label": "portal v2 healed",
+      "target": "portal",
+      "sourceVersion": "v2",
+      "createdAt": "2026-12-26T16:52:43.000Z",
+      "status": "active",
+      "environment": "local-sandbox"
+    }
+  ],
+  "connectors": [
+    {
+      "provider": "google-gemini",
+      "status": "offline",
+      "detail": "Running outside Sprites 2 (local fallback active)."
+    },
+    {
+      "provider": "box",
+      "status": "offline",
+      "detail": "Running outside Sprites 2 (local fallback active)."
+    },
+    {
+      "provider": "pinecone",
+      "status": "offline",
+      "detail": "Running outside Sprites 2 (local fallback active)."
+    }
+  ],
+  "caveat": "Executed locally via real Python subprocess & filesystem checkpoints (not yet live on Sprites 2)."
+}

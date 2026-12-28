@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "domain": "books.toscrape.com",
+      "action": "allow"
+    },
+    {
+      "domain": "*",
+      "action": "deny"
+    }
+  ]
+}
